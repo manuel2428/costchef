@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>CostChef</title>
+<meta name="description" content="Calculadora profesional de costos de recetas">
+<meta name="theme-color" content="#d4a843">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="CostChef">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<style>
+  :root {
+    --bg: #0f0e0c;
+    --surface: #1a1916;
+    --card: #222018;
+    --border: #2e2c27;
+    --accent: #d4a843;
+    --accent2: #e8c97a;
+    --text: #f0ece0;
+    --muted: #7a7669;
+    --danger: #c0392b;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; min-height: 100vh; padding-bottom: 60px; }
+
+  header {
+    background: linear-gradient(135deg, #1a1812 0%, #0f0e0c 60%);
+    padding: 28px 20px 20px;
+    border-bottom: 1px solid var(--border);
+    position: relative; overflow: hidden;
+  }
+  header::before {
+    content: ''; position: absolute; top: -40px; right: -40px;
+    width: 180px; height: 180px;
+    background: radial-gradient(circle, rgba(212,168,67,0.12) 0%, transparent 70%);
+    border-radius: 50%;
+  }
+  header h1 { font-family: 'Playfair Display', serif; font-size: 2rem; font-weight: 900; color: var(--accent); }
+  header p  { font-size: 0.78rem; color: var(--muted); margin-top: 2px; letter-spacing: 0.5px; text-transform: uppercase; }
+
+  .container { padding: 20px 16px; max-width: 540px; margin: 0 auto; }
+
+  select {
+    background: var(--card); border: 1px solid var(--border); color: var(--text);
+    border-radius: 12px; padding: 12px 14px; font-family: 'DM Sans', sans-serif;
+    font-size: 0.88rem; width: 100%; outline: none; appearance: none; cursor: pointer;
+    transition: border-color 0.2s;
+  }
+  select:focus { border-color: var(--accent); }
+
+  input[type="text"], input[type="number"] {
+    background: var(--card); border: 1px solid var(--border); color: var(--text);
+    border-radius: 12px; padding: 12px 14px; font-family: 'DM Sans', sans-serif;
+    font-size: 0.9rem; width: 100%; outline: none; transition: border-color 0.2s;
+  }
+  input:focus { border-color: var(--accent); }
+  input::placeholder { color: var(--muted); }
+
+  .moneda-row { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; }
+  .moneda-row label { font-size: 0.82rem; color: var(--muted); flex-shrink: 0; }
+  .moneda-row select { flex: 1; padding: 8px 12px; border-radius: 10px; }
+
+  .section-title { font-size: 0.68rem; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; margin-top: 22px; }
+
+  .field-group { margin-bottom: 10px; }
+  .field-group label { font-size: 0.78rem; color: var(--muted); display: block; margin-bottom: 4px; padding-left: 2px; }
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  /* INGREDIENTE CARD */
+  .ing-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 16px; padding: 14px; margin-bottom: 10px;
+    animation: slideIn 0.22s ease;
+  }
+  @keyframes slideIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+
+  .ing-card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .ing-num { font-size: 0.68rem; color: var(--accent); font-weight: 600; letter-spacing: 1px; text-transform: uppercase; }
+
+  .btn-delete { background: transparent; border: none; color: var(--muted); font-size: 0.88rem; cursor: pointer; padding: 4px 10px; border-radius: 6px; transition: color 0.2s, background 0.2s; }
+  .btn-delete:hover { color: var(--danger); background: rgba(192,57,43,0.12); }
+
+  .ing-inner-input {
+    background: var(--surface); border: 1px solid transparent; border-radius: 9px;
+    padding: 9px 11px; font-size: 0.86rem; color: var(--text); width: 100%; outline: none;
+    transition: border-color 0.2s; font-family: 'DM Sans', sans-serif;
+  }
+  .ing-inner-input:focus { border-color: var(--accent); }
+  .ing-inner-input::placeholder { color: var(--muted); }
+
+  /* Selector de unidad con 3 botones tipo toggle */
+  .unit-toggle { display: flex; gap: 6px; }
+  .unit-btn {
+    flex: 1; background: var(--surface); border: 1px solid transparent;
+    color: var(--muted); border-radius: 8px; padding: 9px 4px;
+    font-family: 'DM Sans', sans-serif; font-size: 0.82rem; font-weight: 600;
+    cursor: pointer; transition: all 0.18s; text-align: center;
+  }
+  .unit-btn.active { background: rgba(212,168,67,0.12); border-color: var(--accent); color: var(--accent); }
+
+  .ing-row-3 { display: grid; grid-template-columns: 1.1fr 1fr 1.1fr; gap: 8px; margin-bottom: 8px; }
+  .ing-row-uso { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  .ing-divider { border: none; border-top: 1px dashed var(--border); margin: 10px 0; }
+  .flabel { font-size: 0.64rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 4px; }
+
+  .ing-costo-chip {
+    background: rgba(212,168,67,0.08); border: 1px solid rgba(212,168,67,0.2);
+    border-radius: 8px; padding: 7px 12px; margin-top: 8px;
+    display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem;
+  }
+  .ing-costo-chip span:first-child { color: var(--muted); }
+  .ing-costo-chip span:last-child  { color: var(--accent); font-weight: 700; font-size: 0.92rem; }
+
+  /* BOTONES */
+  .btn { border: none; border-radius: 12px; padding: 13px 20px; font-family: 'DM Sans', sans-serif; font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .btn-outline { background: transparent; border: 1px dashed var(--border); color: var(--muted); width: 100%; margin-top: 4px; }
+  .btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-primary { background: var(--accent); color: #0f0e0c; width: 100%; font-size: 1rem; padding: 15px; border-radius: 14px; margin-top: 22px; font-weight: 700; }
+  .btn-primary:hover { background: var(--accent2); transform: translateY(-1px); }
+  .btn-reset { background: transparent; border: 1px solid var(--border); color: var(--muted); width: 100%; margin-top: 10px; font-size: 0.85rem; }
+  .btn-reset:hover { border-color: var(--danger); color: var(--danger); }
+  .btn-pdf { background: linear-gradient(135deg,#1a3a2a,#0f2a1a); border: 1px solid #2e6040; color: #6dbf80; width: 100%; margin-top: 14px; font-size: 0.95rem; padding: 15px; border-radius: 14px; font-weight: 600; }
+  .btn-pdf:hover { background: linear-gradient(135deg,#1f4530,#123520); transform: translateY(-1px); }
+
+  /* SLIDER */
+  .slider-row { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+  input[type="range"] { -webkit-appearance: none; flex: 1; height: 4px; background: var(--border); border-radius: 4px; outline: none; }
+  input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; background: var(--accent); border-radius: 50%; cursor: pointer; box-shadow: 0 0 8px rgba(212,168,67,0.4); }
+  .slider-val { font-family: 'Playfair Display', serif; font-size: 1.1rem; color: var(--accent); min-width: 52px; text-align: right; }
+
+  .divider { border: none; border-top: 1px solid var(--border); margin: 22px 0; }
+
+  /* RESULTADO */
+  #resultado { display: none; margin-top: 24px; animation: fadeUp 0.3s ease; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+
+  .tipo-badge { display: inline-block; background: rgba(212,168,67,0.1); border: 1px solid rgba(212,168,67,0.2); color: var(--accent); font-size: 0.7rem; letter-spacing: 1px; text-transform: uppercase; padding: 3px 10px; border-radius: 20px; margin-bottom: 6px; }
+
+  .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  .stat-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 15px; position: relative; overflow: hidden; }
+  .stat-card.highlight { border-color: var(--accent); background: linear-gradient(135deg,#1e1c14,#222018); }
+  .stat-card.highlight::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: linear-gradient(90deg,var(--accent),var(--accent2)); }
+  .stat-card.full { grid-column: 1 / -1; }
+  .stat-label { font-size: 0.66rem; text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted); margin-bottom: 6px; }
+  .stat-value { font-family: 'Playfair Display', serif; font-size: 1.45rem; font-weight: 700; color: var(--text); line-height: 1; }
+  .stat-card.highlight .stat-value { color: var(--accent); }
+  .stat-sub { font-size: 0.72rem; color: var(--muted); margin-top: 4px; }
+
+  .ing-table { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin-top: 12px; }
+  .ing-table-title { padding: 11px 16px; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); border-bottom: 1px solid var(--border); }
+  .ing-result-row { padding: 10px 16px; border-bottom: 1px solid var(--border); font-size: 0.84rem; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .ing-result-row:last-child { border-bottom: none; }
+  .ing-result-name { color: var(--text); font-weight: 500; }
+  .ing-result-detail { color: var(--muted); font-size: 0.73rem; margin-top: 3px; }
+  .ing-result-cost { color: var(--accent); font-weight: 700; flex-shrink: 0; }
+
+
+
+  /* TOAST */
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px); background: #1a3a2a; border: 1px solid #3d7a50; color: #6dbf80; padding: 12px 24px; border-radius: 30px; font-size: 0.88rem; font-weight: 600; z-index: 9999; transition: transform 0.3s ease; white-space: nowrap; }
+
+
+  /* Modal PDF para navegador/WebView */
+
+  .pdf-modal-overlay.show { display: flex; }
+  .pdf-modal { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 24px; max-width: 360px; width: 100%; text-align: center; }
+  .pdf-modal h3 { font-family: 'Playfair Display', serif; color: var(--accent); font-size: 1.2rem; margin-bottom: 8px; }
+  .pdf-modal p { color: var(--muted); font-size: 0.85rem; margin-bottom: 20px; line-height: 1.5; }
+  .pdf-modal-btns { display: flex; flex-direction: column; gap: 10px; }
+  .btn-modal-open { background: var(--accent); color: #0f0e0c; border: none; border-radius: 12px; padding: 13px; font-family: 'DM Sans', sans-serif; font-size: 0.95rem; font-weight: 700; cursor: pointer; width: 100%; }
+  .btn-modal-close { background: transparent; border: 1px solid var(--border); color: var(--muted); border-radius: 12px; padding: 11px; font-family: 'DM Sans', sans-serif; font-size: 0.88rem; cursor: pointer; width: 100%; }
+
+  /* INSTALL BANNER */
+  #install-banner {
+    display: none;
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 9998;
+    background: linear-gradient(135deg, #1a1812, #0f0e0c);
+    border-top: 1px solid #d4a843;
+    padding: 14px 20px;
+    align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .install-banner-text { flex: 1; }
+  .install-banner-text strong { display: block; color: #f0ece0; font-size: 0.9rem; margin-bottom: 2px; }
+  .install-banner-text span { color: #7a7669; font-size: 0.78rem; }
+  .install-banner-btns { display: flex; gap: 8px; flex-shrink: 0; }
+  #btn-instalar { background: #d4a843; color: #0f0e0c; border: none; border-radius: 10px; padding: 9px 16px; font-family: 'DM Sans', sans-serif; font-size: 0.85rem; font-weight: 700; cursor: pointer; }
+  #btn-cerrar-banner { background: transparent; border: 1px solid #2e2c27; color: #7a7669; border-radius: 10px; padding: 9px 12px; font-family: 'DM Sans', sans-serif; font-size: 0.85rem; cursor: pointer; }
+</style>
+</head>
+<body>
+
+
+  <h1>CostChef</h1>
+  <p>Calculadora profesional de costos de recetas</p>
+</header>
+
+<div class="container">
+
+  <div class="moneda-row" style="margin-top:20px;">
+    <label>Moneda</label>
+    <select id="moneda">
+      <option value="$">$ Dólar (USD)</option>
+      <option value="€">€ Euro (EUR)</option>
+      <option value="S/.">S/. Sol (PEN)</option>
+      <option value="MX$">MX$ Peso Mexicano</option>
+      <option value="COP$">COP$ Peso Colombiano</option>
+      <option value="ARS$">ARS$ Peso Argentino</option>
+      <option value="CLP$">CLP$ Peso Chileno</option>
+      <option value="Q">Q Quetzal (GTQ)</option>
+      <option value="₡">₡ Colon (CRC)</option>
+      <option value="Bs">Bs Bolivar (VES)</option>
+      <option value="£">£ Libra (GBP)</option>
+    </select>
+  </div>
+
+  <p class="section-title">Datos de la receta</p>
+
+  <div class="field-group">
+    <label>Nombre de la receta</label>
+    <input type="text" id="nombre" placeholder="Ej: Mojito Clasico, Tiramisu...">
+  </div>
+
+  <div class="row-2">
+    <div class="field-group">
+      <label>Tipo</label>
+      <select id="tipo">
+        <option>Coctel</option>
+        <option>Postre</option>
+        <option>Comida</option>
+        <option>Bebida</option>
+        <option>Entrada</option>
+        <option>Panaderia</option>
+        <option>Otro</option>
+      </select>
+    </div>
+    <div class="field-group">
+      <label>Porciones / Unidades</label>
+      <input type="number" id="porciones" placeholder="Ej: 1, 10..." min="1" value="1">
+    </div>
+  </div>
+
+  <hr class="divider">
+  <p class="section-title">Ingredientes</p>
+  <div id="lista-ingredientes"></div>
+  <button class="btn btn-outline" onclick="agregarIngrediente()" style="margin-top:8px;">+ Agregar ingrediente</button>
+
+  <hr class="divider">
+  <p class="section-title">Margen de ganancia</p>
+  <div class="slider-row">
+    <input type="range" id="margen" min="0" max="500" value="100" step="5" oninput="actualizarSlider()">
+    <span class="slider-val" id="margen-val">100%</span>
+  </div>
+  <p style="font-size:0.74rem;color:var(--muted);margin-top:6px;">Arrastra para ajustar el margen sobre el costo de produccion</p>
+
+  <button class="btn btn-primary" onclick="calcular()">Calcular</button>
+  <button class="btn btn-reset" onclick="resetear()">Nueva receta</button>
+
+  <!-- RESULTADO -->
+  <div id="resultado">
+    <hr class="divider">
+    <div style="margin-bottom:14px;">
+      <div class="tipo-badge" id="res-tipo"></div>
+      <h2 style="font-family:'Playfair Display',serif;font-size:1.3rem;color:var(--accent);" id="res-nombre">-</h2>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">Costo total receta</div>
+        <div class="stat-value" id="res-costo-total">-</div>
+        <div class="stat-sub" id="res-porciones-sub"></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Costo por porcion</div>
+        <div class="stat-value" id="res-costo-porcion">-</div>
+      </div>
+      <div class="stat-card highlight">
+        <div class="stat-label">Precio de venta sugerido</div>
+        <div class="stat-value" id="res-precio-venta">-</div>
+        <div class="stat-sub" id="res-precio-sub"></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Ganancia por porcion</div>
+        <div class="stat-value" id="res-ganancia">-</div>
+      </div>
+      <div class="stat-card full" style="background:linear-gradient(135deg,#131a14,#1a2218);border-color:#2e4030;">
+        <div class="stat-label" style="color:#5a8060;">Ingreso total (todas las porciones)</div>
+        <div class="stat-value" id="res-ingreso-total" style="color:#6dbf80;"></div>
+        <div class="stat-sub" id="res-ingreso-sub" style="color:#4a7050;"></div>
+      </div>
+    </div>
+
+    <div class="ing-table">
+      <div class="ing-table-title">Desglose de ingredientes</div>
+      <div id="tabla-ing-body"></div>
+    </div>
+
+    <button class="btn btn-pdf" onclick="exportarPDF()">Descargar receta en PDF</button>
+  </div>
+
+</div>
+
+<!-- Modal PDF -->
+<div class="pdf-modal-overlay" id="pdfModal">
+  <div class="pdf-modal">
+    <h3>PDF listo</h3>
+    <p>Tu receta ha sido generada. Presiona el boton para abrirla y desde ahi podras guardarla o compartirla.</p>
+    <div class="pdf-modal-btns">
+      <button class="btn-modal-open" id="btnAbrirPdf">Abrir PDF</button>
+      <button class="btn-modal-close" onclick="cerrarModal()">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  let ingredientes = [];
+  let ultimoResultado = null;
+  let pdfDataUri = null;
+
+  const UNIDADES = [
+    { value: 'g',   label: 'g' },
+    { value: 'ml',  label: 'ml' },
+    { value: 'und', label: 'und' },
+  ];
+
+  function getSimbolo() { return document.getElementById('moneda').value; }
+  function fmt(n) { return getSimbolo() + n.toFixed(2); }
+
+  function calcularCostoUso(cantCompra, costoCompra, cantUso) {
+    if (!cantCompra || cantCompra === 0) return 0;
+    return (costoCompra / cantCompra) * cantUso;
+  }
+
+  function setUnidad(id, tipo, val) {
+    // tipo = 'comp' o 'uso'
+    const btns = document.querySelectorAll(`#unit-${tipo}-${id} .unit-btn`);
+    btns.forEach(b => b.classList.toggle('active', b.dataset.val === val));
+    document.getElementById(`ing-${tipo}-unidad-${id}`).value = val;
+    actualizarChip(id);
+  }
+
+  function agregarIngrediente() {
+    const id = Date.now();
+    ingredientes.push(id);
+
+    const unitBtns = (tipo) => UNIDADES.map(u =>
+      `<button type="button" class="unit-btn${u.value==='g'?' active':''}" data-val="${u.value}"
+        onclick="setUnidad(${id},'${tipo}','${u.value}')">${u.label}</button>`
+    ).join('');
+
+    const div = document.createElement('div');
+    div.className = 'ing-card';
+    div.id = 'ing-' + id;
+    div.innerHTML = `
+      <div class="ing-card-header">
+        <span class="ing-num">Ingrediente #<span class="ing-num-val">${ingredientes.length}</span></span>
+        <button class="btn-delete" onclick="eliminarIngrediente(${id})">x Eliminar</button>
+      </div>
+
+      <div class="field-group" style="margin-bottom:10px;">
+        <div class="flabel">Nombre del ingrediente</div>
+        <input class="ing-inner-input" type="text" id="ing-nombre-${id}" placeholder="Ej: Harina, Ron, Huevo...">
+      </div>
+
+      <hr class="ing-divider">
+      <div class="flabel" style="margin-bottom:8px;">Presentacion de compra</div>
+
+      <div style="margin-bottom:8px;">
+        <div class="flabel">Cantidad comprada</div>
+        <input class="ing-inner-input" type="number" id="ing-comp-cant-${id}" placeholder="Ej: 1000" min="0" step="0.01" oninput="actualizarChip(${id})">
+      </div>
+      <div style="margin-bottom:8px;">
+        <div class="flabel">Unidad de compra</div>
+        <div class="unit-toggle" id="unit-comp-${id}">
+          ${unitBtns('comp')}
+        </div>
+        <input type="hidden" id="ing-comp-unidad-${id}" value="g">
+      </div>
+      <div style="margin-bottom:8px;">
+        <div class="flabel">Costo total de compra</div>
+        <input class="ing-inner-input" type="number" id="ing-comp-costo-${id}" placeholder="Ej: 2.50" min="0" step="0.01" oninput="actualizarChip(${id})">
+      </div>
+
+      <hr class="ing-divider">
+      <div class="flabel" style="margin-bottom:8px;">Medida usada en la receta</div>
+
+      <div style="margin-bottom:8px;">
+        <div class="flabel">Cantidad a usar</div>
+        <input class="ing-inner-input" type="number" id="ing-uso-cant-${id}" placeholder="Ej: 200" min="0" step="0.01" oninput="actualizarChip(${id})">
+      </div>
+      <div>
+        <div class="flabel">Unidad de uso</div>
+        <div class="unit-toggle" id="unit-uso-${id}">
+          ${unitBtns('uso')}
+        </div>
+        <input type="hidden" id="ing-uso-unidad-${id}" value="g">
+      </div>
+
+      <div class="ing-costo-chip" id="ing-chip-${id}">
+        <span>Costo en receta</span>
+        <span id="ing-chip-val-${id}">-</span>
+      </div>
+    `;
+    document.getElementById('lista-ingredientes').appendChild(div);
+    document.getElementById('ing-nombre-' + id).focus();
+    renumerarIngredientes();
+  }
+
+  function actualizarChip(id) {
+    const compCant  = parseFloat(document.getElementById('ing-comp-cant-'  + id)?.value) || 0;
+    const compCosto = parseFloat(document.getElementById('ing-comp-costo-' + id)?.value) || 0;
+    const usoCant   = parseFloat(document.getElementById('ing-uso-cant-'   + id)?.value) || 0;
+    const chip      = document.getElementById('ing-chip-val-' + id);
+    if (!chip) return;
+    if (compCant > 0 && compCosto > 0 && usoCant > 0) {
+      chip.textContent = fmt(calcularCostoUso(compCant, compCosto, usoCant));
+      chip.style.color = 'var(--accent)';
+    } else {
+      chip.textContent = '-';
+      chip.style.color = 'var(--muted)';
+    }
+  }
+
+  function eliminarIngrediente(id) {
+    ingredientes = ingredientes.filter(i => i !== id);
+    const el = document.getElementById('ing-' + id);
+    el.style.opacity = '0'; el.style.transform = 'translateX(20px)'; el.style.transition = 'all 0.2s';
+    setTimeout(() => { el.remove(); renumerarIngredientes(); }, 200);
+  }
+
+  function renumerarIngredientes() {
+    ingredientes.forEach((id, idx) => {
+      const span = document.querySelector('#ing-' + id + ' .ing-num-val');
+      if (span) span.textContent = idx + 1;
+    });
+  }
+
+  function actualizarSlider() {
+    document.getElementById('margen-val').textContent = document.getElementById('margen').value + '%';
+  }
+
+  function calcular() {
+    if (ingredientes.length === 0) { alert('Agrega al menos un ingrediente.'); return; }
+
+    const nombre    = document.getElementById('nombre').value.trim() || 'Mi Receta';
+    const tipo      = document.getElementById('tipo').value;
+    const porciones = parseFloat(document.getElementById('porciones').value) || 1;
+    const margenPct = parseFloat(document.getElementById('margen').value);
+    const margen    = margenPct / 100;
+
+    let costoTotal = 0;
+    const detalles = [];
+
+    for (const id of ingredientes) {
+      const nom        = document.getElementById('ing-nombre-'      + id)?.value?.trim() || 'Ingrediente';
+      const compCant   = parseFloat(document.getElementById('ing-comp-cant-'   + id)?.value) || 0;
+      const compUnidad = document.getElementById('ing-comp-unidad-' + id)?.value || 'g';
+      const compCosto  = parseFloat(document.getElementById('ing-comp-costo-'  + id)?.value) || 0;
+      const usoCant    = parseFloat(document.getElementById('ing-uso-cant-'    + id)?.value) || 0;
+      const usoUnidad  = document.getElementById('ing-uso-unidad-'  + id)?.value || 'g';
+      const costoUso   = calcularCostoUso(compCant, compCosto, usoCant);
+      costoTotal += costoUso;
+      detalles.push({ nom, compCant, compUnidad, compCosto, usoCant, usoUnidad, costoUso });
+    }
+
+    const costoPorcion       = costoTotal / porciones;
+    const precioVentaPorcion = costoPorcion * (1 + margen);
+    const gananciaPorcion    = precioVentaPorcion - costoPorcion;
+    const ingresoTotal       = precioVentaPorcion * porciones;
+    const gananciaTotal      = gananciaPorcion * porciones;
+
+    ultimoResultado = { nombre, tipo, porciones, margenPct, costoTotal, costoPorcion, precioVentaPorcion, gananciaPorcion, ingresoTotal, gananciaTotal, detalles };
+
+    document.getElementById('res-tipo').textContent          = tipo;
+    document.getElementById('res-nombre').textContent        = nombre;
+    document.getElementById('res-costo-total').textContent   = fmt(costoTotal);
+    document.getElementById('res-porciones-sub').textContent = porciones > 1 ? `Para ${porciones} porciones` : 'Receta completa';
+    document.getElementById('res-costo-porcion').textContent = fmt(costoPorcion);
+    document.getElementById('res-precio-venta').textContent  = fmt(precioVentaPorcion);
+    document.getElementById('res-precio-sub').textContent    = `Margen ${margenPct}% por porcion`;
+    document.getElementById('res-ganancia').textContent      = fmt(gananciaPorcion);
+    document.getElementById('res-ingreso-total').textContent = fmt(ingresoTotal);
+    document.getElementById('res-ingreso-sub').textContent   = `Ganancia neta total: ${fmt(gananciaTotal)}`;
+
+    const tbody = document.getElementById('tabla-ing-body');
+    tbody.innerHTML = '';
+    detalles.forEach(d => {
+      const row = document.createElement('div');
+      row.className = 'ing-result-row';
+      row.innerHTML = `
+        <div>
+          <div class="ing-result-name">${d.nom}</div>
+          <div class="ing-result-detail">Compra: ${d.compCant} ${d.compUnidad} por ${fmt(d.compCosto)} &nbsp;·&nbsp; Uso: ${d.usoCant} ${d.usoUnidad}</div>
+        </div>
+        <div class="ing-result-cost">${fmt(d.costoUso)}</div>
+      `;
+      tbody.appendChild(row);
+    });
+
+    document.getElementById('resultado').style.display = 'block';
+    setTimeout(() => document.getElementById('resultado').scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+  }
+
+  function resetear() {
+    document.getElementById('nombre').value = '';
+    document.getElementById('porciones').value = '1';
+    document.getElementById('margen').value = '100';
+    document.getElementById('margen-val').textContent = '100%';
+    document.getElementById('lista-ingredientes').innerHTML = '';
+    ingredientes = []; ultimoResultado = null; pdfDataUri = null;
+    document.getElementById('resultado').style.display = 'none';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function mostrarToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 3000);
+  }
+
+  function cerrarModal() {
+    document.getElementById('pdfModal').classList.remove('show');
+  }
+
+  // ── GENERAR PDF ──
+  function generarDocPDF() {
+    const r = ultimoResultado;
+    const s = getSimbolo();
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const W = 210;
+
+    const cBg      = [15, 14, 12];
+    const cHeader  = [26, 24, 18];
+    const cCard    = [40, 38, 32];
+    const cBorder  = [55, 52, 44];
+    const cGold    = [212, 168, 67];
+    const cText    = [200, 190, 170];
+    const cMuted   = [122, 118, 105];
+    const cGreen   = [109, 191, 128];
+    const cGreenDk = [19, 26, 20];
+    const cGreenBd = [46, 96, 48];
+
+    doc.setFillColor(...cBg);
+    doc.rect(0, 0, W, 297, 'F');
+
+    doc.setFillColor(...cHeader);
+    doc.rect(0, 0, W, 50, 'F');
+    doc.setFillColor(...cGold);
+    doc.rect(0, 0, W, 2, 'F');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(26);
+    doc.setTextColor(...cGold);
+    doc.text('COSTCHEF', 20, 22);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(...cMuted);
+    doc.text('CALCULADORA PROFESIONAL DE COSTOS DE RECETAS', 20, 30);
+
+    const fecha = new Date().toLocaleDateString('es-ES', { day:'2-digit', month:'long', year:'numeric' });
+    doc.text(fecha, W - 20, 22, { align: 'right' });
+    doc.text('Generado con CostChef', W - 20, 30, { align: 'right' });
+
+    doc.setDrawColor(...cBorder);
+    doc.setLineWidth(0.3);
+    doc.line(0, 40, W, 40);
+
+    doc.setFontSize(8.5);
+    doc.setTextColor(...cMuted);
+    doc.text(r.tipo, 20, 47);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(17);
+    doc.setTextColor(...cText);
+    doc.text(r.nombre, 20, 62);
+    doc.setFillColor(...cGold);
+    doc.rect(20, 65, 55, 0.8, 'F');
+
+    let y = 74;
+    const cW = (W - 40 - 9) / 2;
+    const tarjetas = [
+      { label: 'COSTO TOTAL RECETA', value: s + r.costoTotal.toFixed(2),        sub: r.porciones + ' porcion(es)', hi: false },
+      { label: 'COSTO POR PORCION',  value: s + r.costoPorcion.toFixed(2),       sub: '',                           hi: false },
+      { label: 'PRECIO DE VENTA',    value: s + r.precioVentaPorcion.toFixed(2), sub: 'Margen ' + r.margenPct + '%',hi: true  },
+      { label: 'GANANCIA X PORCION', value: s + r.gananciaPorcion.toFixed(2),    sub: '',                           hi: false },
+    ];
+
+    tarjetas.forEach((c, i) => {
+      const cx = 20 + (i % 2) * (cW + 9);
+      const cy = y + Math.floor(i / 2) * 34;
+      doc.setFillColor(...cCard);
+      doc.roundedRect(cx, cy, cW, 28, 3, 3, 'F');
+      if (c.hi) { doc.setFillColor(...cGold); doc.roundedRect(cx, cy, cW, 1.5, 0, 0, 'F'); }
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5); doc.setTextColor(...cMuted);
+      doc.text(c.label, cx + 8, cy + 9);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(13);
+      doc.setTextColor(...(c.hi ? cGold : cText));
+      doc.text(c.value, cx + 8, cy + 20);
+      if (c.sub) { doc.setFont('helvetica','normal'); doc.setFontSize(6.5); doc.setTextColor(...cMuted); doc.text(c.sub, cx + 8, cy + 26); }
+    });
+
+    y += 78;
+
+    doc.setFillColor(...cGreenDk);
+    doc.roundedRect(20, y, W - 40, 24, 3, 3, 'F');
+    doc.setDrawColor(...cGreenBd); doc.setLineWidth(0.4);
+    doc.roundedRect(20, y, W - 40, 24, 3, 3, 'S');
+    doc.setFont('helvetica','normal'); doc.setFontSize(6.5); doc.setTextColor(90,128,96);
+    doc.text('INGRESO TOTAL SI VENDES TODAS LAS PORCIONES', 28, y + 9);
+    doc.setFont('helvetica','bold'); doc.setFontSize(15); doc.setTextColor(...cGreen);
+    doc.text(s + r.ingresoTotal.toFixed(2), 28, y + 19);
+    doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(74,112,80);
+    doc.text('Ganancia neta total: ' + s + r.gananciaTotal.toFixed(2), W - 28, y + 19, { align: 'right' });
+
+    y += 34;
+
+    doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.setTextColor(...cGold);
+    doc.text('DESGLOSE DE INGREDIENTES', 20, y + 8);
+    doc.setFillColor(...cGold); doc.rect(20, y + 10, 38, 0.6, 'F');
+    y += 16;
+
+    doc.autoTable({
+      startY: y,
+      margin: { left: 20, right: 20 },
+      head: [['Ingrediente', 'Presentacion compra', 'Costo compra', 'Uso en receta', 'Costo uso']],
+      body: r.detalles.map(d => [
+        d.nom,
+        d.compCant + ' ' + d.compUnidad,
+        s + d.compCosto.toFixed(2),
+        d.usoCant + ' ' + d.usoUnidad,
+        s + d.costoUso.toFixed(2),
+      ]),
+      foot: [['', '', '', 'TOTAL', s + r.costoTotal.toFixed(2)]],
+      styles: { font:'helvetica', fontSize:8.5, fillColor:cCard, textColor:cText, lineColor:cBg, lineWidth:0.4, cellPadding:4 },
+      headStyles: { fillColor:cHeader, textColor:cMuted, fontSize:7, fontStyle:'bold', lineWidth:0 },
+      footStyles: { fillColor:cHeader, textColor:cGold, fontStyle:'bold', fontSize:9 },
+      alternateRowStyles: { fillColor:[32,30,24] },
+      columnStyles: {
+        0: { cellWidth:'auto' },
+        1: { halign:'center', cellWidth:32 },
+        2: { halign:'right',  cellWidth:26 },
+        3: { halign:'center', cellWidth:28 },
+        4: { halign:'right',  cellWidth:26, textColor:cGold, fontStyle:'bold' },
+      },
+    });
+
+    doc.setFillColor(...cCard);
+    doc.rect(0, 284, W, 13, 'F');
+    doc.setFont('helvetica','normal'); doc.setFontSize(7); doc.setTextColor(...cMuted);
+    doc.text('Generado con CostChef  |  Calculadora profesional de costos de recetas', W / 2, 292, { align:'center' });
+
+    return doc;
+  }
+
+  function exportarPDF() {
+    if (!ultimoResultado) return;
+    try {
+      const doc = generarDocPDF();
+      const safeName = ultimoResultado.nombre.replace(/[^a-zA-Z0-9\s]/g,'').trim().replace(/\s+/g,'_') || 'Receta';
+      const fileName = 'CostChef_' + safeName + '.pdf';
+
+      // Intentar descarga directa primero
+      try {
+        const blob = doc.output('blob');
+        const url  = URL.createObjectURL(blob);
+        const a    = document.createElement('a');
+        a.href     = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
+        mostrarToast('PDF descargado correctamente');
+      } catch (e) {
+        // Fallback para WebView Android: abrir como data URI
+        pdfDataUri = doc.output('datauristring');
+        const modal = document.getElementById('pdfModal');
+        document.getElementById('btnAbrirPdf').onclick = function() {
+          // Intentar window.open, si falla usar location
+          const w = window.open(pdfDataUri, '_blank');
+          if (!w || w.closed || typeof w.closed === 'undefined') {
+            window.location.href = pdfDataUri;
+          }
+          cerrarModal();
+        };
+        modal.classList.add('show');
+      }
+    } catch (err) {
+      alert('Ocurrio un error al generar el PDF. Intenta de nuevo.');
+      console.error(err);
+    }
+  }
+
+  agregarIngrediente();
+
+  // ── PWA: Service Worker ──
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js').catch(e => console.log('SW:', e));
+    });
+  }
+
+  // ── Banner de instalacion personalizado ──
+  let deferredPrompt;
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    deferredPrompt = e;
+    document.getElementById('install-banner').style.display = 'flex';
+  });
+  document.getElementById('btn-instalar').addEventListener('click', async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    document.getElementById('install-banner').style.display = 'none';
+  });
+  document.getElementById('btn-cerrar-banner').addEventListener('click', () => {
+    document.getElementById('install-banner').style.display = 'none';
+  });
+  window.addEventListener('appinstalled', () => {
+    document.getElementById('install-banner').style.display = 'none';
+    mostrarToast('App instalada correctamente');
+  });
+</script>
+</body>
+</html>
